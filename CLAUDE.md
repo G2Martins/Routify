@@ -2,7 +2,7 @@
 
 > **Spec viva.** Porta de entrada lida pelo agente toda sessão. Não duplica os docs profundos — **aponta** pra eles. Atualize quando uma regra, comando, módulo ou hurdle mudar.
 >
-> **Última revisão:** 2026-11-09
+> **Última revisão:** 2026-12-13
 > **Estado/decisões:** [.planning/STATE.md](.planning/STATE.md) · **Análise da plataforma (fase final TCC 2):** [.planning/research/2026-09-22-analise-plataforma.md](.planning/research/2026-09-22-analise-plataforma.md)
 
 ---
@@ -240,6 +240,7 @@ CI (`.github/workflows/`):
   filho: a porta 8081 continua com o bundle velho. Encerrar com `taskkill //PID <pid> //T //F` antes de subir de novo.
 - **Busca: a nota da TomTom não ranqueia** (~0,99 para tudo que contém o texto). O ranking é nosso (`routers/search.py`, testado com o caso real "park shopping"). A TomTom tira a palavra da categoria do nome do POI (o aeroporto vem como "Internacional de Brasília-Presidente JK").
 - **Combustível:** estimativa Evans–Herman–Lam (K1·km + K2·h), calibrada em ~10,6 km/L urbano e 14 km/L na estrada; parâmetros, preço (ANP) e fator de CO₂ com fonte em `ml/artifacts/consumo_combustivel.json`. É estimativa, não medição: atualizar o preço pela ANP.
+- **Encerramento (2026-12-13):** `scripts/aws_trava_custo.py` (Lambda diária, deploy.md §5.8) encerra a EC2 com saldo < US$ 3 ou em 2027-03-21; o app avisa sozinho (`lib/servidor.ts` + `AvisoApp`). Depois disso, apagar o DNS `api-`.
 - **Custo ZERO é requisito (2026-09-23).** Projeto acadêmico, não comercial; depois de dez/2026 ficam só o código e o aprendizado.
   - **Hostinger: 1 site só** (Node): o Next do painel com o export web do Expo no `public/` (`/` = app, `/admin` = painel). Pacote: `scripts/empacotar-front.sh` (usa `expo export --clear`, porque sem ele o cache do Metro reaproveita o `localhost` do dev).
   - **API: AWS plano Free** (crédito de US$ 100; o plano Free não cobra e encerra quando o crédito ou os 6 meses acabam, em 23/03/2027). **t3.small** (2 GB) em **us-east-1**, crédito de CPU **Standard**: ~US$ 20/mês, ~US$ 67 até 31/12. Não usar AWS Organizations nem AMI do Marketplace (a conta vira plano pago).

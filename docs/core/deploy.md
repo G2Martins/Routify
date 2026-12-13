@@ -1,6 +1,6 @@
 # Deploy em produção (custo zero)
 
-**Última revisão:** 2026-11-02
+**Última revisão:** 2026-12-13
 
 Topologia decidida em 2026-09-23: o projeto é acadêmico e precisa custar **zero** até dez/2026
 (ver `CLAUDE.md` §6). Domínios ficam fora do repo: aqui `<app>` é o domínio do front e
@@ -14,7 +14,7 @@ Topologia decidida em 2026-09-23: o projeto é acadêmico e precisa custar **zer
 | Banco/Auth | Supabase free | keep-alive diário no CI |
 
 Custo: a EC2 consome ~US$ 20/mês do crédito de US$ 100 (≈ US$ 67 até 31/12). O plano Free
-da AWS não cobra: quando o crédito ou os 6 meses acabam, a conta é encerrada.
+da AWS não cobra: quando o crédito ou os 6 meses acabam, a conta é encerrada. A trava de custo (§5.8) desliga antes.
 
 ## 1. API na EC2
 
@@ -215,7 +215,13 @@ Resend, grátis até 3 mil e-mails por mês, com o domínio já verificado.
 - A/B: `sudo systemctl disable --now routify-ab.timer`.
 - Coletor: `sudo systemctl disable --now routify-collector` (a API continua chamando a TomTom sob demanda).
 - Front: republicar o pacote anterior pelo mesmo MCP.
-- Fim do projeto (dez/2026): terminar a EC2, liberar o IP elástico (IP parado também consome crédito), apagar o site na Hostinger e os registros DNS. O código fica no GitHub.
+- Fim do projeto: a trava de custo (§5.8) encerra a EC2 sozinha e o app passa a mostrar "Servidor fora do ar"
+  (`AvisoApp`, depois de 3 falhas seguidas do `/health`). **Depois do desligamento, apagar o registro DNS `api-<app>`:**
+  quando a AWS devolver o IP elástico, outro cliente pode recebê-lo e responder pelo nosso subdomínio (inclusive
+  emitir certificado), e o app manda o JWT da sessão para lá.
+- O aviso só é visto por quem entra, e o login depende do Supabase. Sem a EC2 gravando, só o keep-alive evita a pausa
+  de ~7 dias: ele precisa dos secrets `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (sem eles o job passa, mas pula a
+  leitura), e o GitHub desativa workflow agendado de repositório público após 60 dias sem atividade.
 
 ## 5. Acesso de um segundo membro da equipe à AWS
 
@@ -418,3 +424,24 @@ GitHub Actions, `front-build.yml`). Com o saldo à vista: `aws freetier get-acco
 (~2 min fora do ar): `aws ec2 stop-instances` → `aws ec2 modify-instance-attribute --instance-type '{"Value":"t3.medium"}'`
 → `aws ec2 start-instances`. Unlimited, sem parar: `aws ec2 modify-instance-credit-specification
 --instance-credit-specifications InstanceId=<id>,CpuCredits=unlimited`.
+
+### 5.8 Trava de custo: desligamento automático (2026-12-13)
+
+`scripts/aws_trava_custo.py` é a função Lambda `routify-trava-custo` e o instalador dela. Uma vez por dia
+(EventBridge Scheduler) ela lê o saldo em `freetier:GetAccountPlanState` (sem custo) e encerra **todas** as EC2 de
+us-east-1, com o disco, quando acontece o primeiro destes:
+
+- saldo abaixo de US$ 3 (~4 dias de uso);
+- 2027-03-21, dois dias antes do fim dos 6 meses;
+- conta no plano pago sem saldo informado.
+
+Se a consulta falhar, só a data decide: um erro da AWS nunca apaga a máquina antes da hora. O encerramento é definitivo.
+O IP elástico só é liberado se a conta não estiver no plano Free, onde ele não cobra (motivo no §4, DNS).
+
+Instalar (dono, uma vez): console → CloudShell → *Actions → Upload file* → `python3 aws_trava_custo.py`. O instalador
+simula a decisão de hoje antes de criar a agenda e mostra `plano`, `saldo` e `expira`. Conferir a regra sem AWS:
+`python scripts/aws_trava_custo.py --teste`. Desativar: EventBridge → *Schedules* → `routify-trava-custo` → *Disable*.
+
+O que cada plano faz no fim ([docs](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html)):
+no **Free**, a conta fecha sozinha, sem cobrança, e o conteúdo é apagado em 90 dias; no **Paid**, o que passar do
+crédito é cobrado. Entrar numa Organization ou num Control Tower converte para Paid, sem volta.
