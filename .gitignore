@@ -166,3 +166,6 @@ id_ed25519*
 
 # Rodadas do comparador à espera do Supabase (execução local)
 services/collector/dados/
+
+# PDF com assinatura gov.br: o certificado embutido leva CPF e data de nascimento
+docs/*assinado*.pdf
